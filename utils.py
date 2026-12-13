@@ -1,6 +1,7 @@
 import os
 import json
 import random
+import re
 from tqdm import tqdm
 from prettytable import PrettyTable 
 from termcolor import cprint
@@ -9,6 +10,7 @@ import google.generativeai as genai
 from openai import OpenAI
 from pptree import *
 
+LEVELS = ("basic", "intermediate", "advanced")
 class Agent:
     def __init__(self, instruction, role, examplers=None, model_info='gpt-4o-mini', img_path=None):
         self.instruction = instruction
@@ -238,7 +240,17 @@ def create_question(sample, dataset):
     return sample['question'], None
 
 def determine_difficulty(question, difficulty):
+    """Return the difficulty level used to route a medical query.
+
+    Requires: difficulty is "adaptive" or one of LEVELS.
+    Ensures: the result is one of LEVELS. In adaptive mode it is the most
+        severe level named in the model's reply, or "advanced" if the reply
+        names none (never under-triage).
+    Raises: ValueError if difficulty is not "adaptive" or one of LEVELS.
+    """
     if difficulty != 'adaptive':
+        if difficulty not in LEVELS:
+            raise ValueError(f"unknown difficulty: {difficulty!r}")
         return difficulty
     
     difficulty_prompt = f"""Now, given the medical query as below, you need to decide the difficulty/complexity of it:\n{question}.\n\nPlease indicate the difficulty/complexity of the medical query among below options:\n1) basic: a single medical agent can output an answer.\n2) intermediate: number of medical experts with different expertise should dicuss and make final decision.\n3) advanced: multiple teams of clinicians from different departments need to collaborate with each other to make final decision."""
@@ -247,12 +259,14 @@ def determine_difficulty(question, difficulty):
     medical_agent.chat('You are a medical expert who conducts initial assessment and your job is to decide the difficulty/complexity of the medical query.')
     response = medical_agent.chat(difficulty_prompt)
 
-    if 'basic' in response.lower() or '1)' in response.lower():
-        return 'basic'
-    elif 'intermediate' in response.lower() or '2)' in response.lower():
-        return 'intermediate'
-    elif 'advanced' in response.lower() or '3)' in response.lower():
-        return 'advanced'
+    reply = response.lower()
+    found = [rank for rank, level in enumerate(LEVELS, start=1)
+             if re.search(rf"\b{level}\b|\b{rank}\)", reply)]
+    if not found:
+        print(f"[WARN] no difficulty in reply, escalating: {response!r}")
+    result = LEVELS[max(found, default=len(LEVELS)) - 1]
+    assert result in LEVELS, f"invalid difficulty: {result!r}"
+    return result
 
 def process_basic_query(question, examplers, model, args):
     medical_agent = Agent(instruction='You are a helpful medical agent.', role='medical expert', model_info=model)
@@ -451,7 +465,7 @@ def process_intermediate_query(question, examplers, model, args):
     _decision = moderator.temp_responses(f"Given each agent's final answer, please review each agent's opinion and make the final answer to the question by taking majority vote. Your answer should be like below format:\nAnswer: C) 2th pharyngeal arch\n{final_answer}\n\nQuestion: {question}", img_path=None)
     final_decision = {'majority': _decision}
 
-    print(f"{'\U0001F468\u200D\u2696\uFE0F'} moderator's final decision (by majority vote):", _decision)
+    print("\U0001F468\u200D\u2696\uFE0F moderator's final decision (by majority vote):", _decision)
     print()
 
     return final_decision
