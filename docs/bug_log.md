@@ -13,3 +13,10 @@
 - Cause: no fallback branch, so main.py left final_decision unset or stale.
 - Fix: escalate to "advanced", reject invalid arguments, assert the result.
 - Tests: test_unrecognised_reply_escalates, test_invalid_argument_rejected.
+
+## Bug 3: utils.py fails to import below Python 3.12
+- Reproduce: on Python 3.10, `import utils` raises SyntaxError.
+- Location: utils.py, final print in process_advanced_query.
+- Cause: backslash escapes inside an f-string expression.
+- Fix: use a plain string, since nothing needed formatting.
+- Test: tests/test_difficulty.py imports utils.

@@ -465,7 +465,7 @@ def process_intermediate_query(question, examplers, model, args):
     _decision = moderator.temp_responses(f"Given each agent's final answer, please review each agent's opinion and make the final answer to the question by taking majority vote. Your answer should be like below format:\nAnswer: C) 2th pharyngeal arch\n{final_answer}\n\nQuestion: {question}", img_path=None)
     final_decision = {'majority': _decision}
 
-    print(f"{'\U0001F468\u200D\u2696\uFE0F'} moderator's final decision (by majority vote):", _decision)
+    print("\U0001F468\u200D\u2696\uFE0F moderator's final decision (by majority vote):", _decision)
     print()
 
     return final_decision
